@@ -6,15 +6,23 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.OneToOne;
+import jakarta.persistence.PostLoad;
+import jakarta.persistence.PostPersist;
 import jakarta.persistence.Table;
+import jakarta.persistence.Transient;
 
-import java.math.BigDecimal;//database columns are DECIMAL(10,7). Using Java BigDecimal matches that precision and avoids some floating-point rounding issues.
+import org.springframework.data.domain.Persistable;
+
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.UUID;
 
 @Entity
 @Table(name = "driver_locations", schema = "driver_availability")
-public class DriverLocation {
+public class DriverLocation implements Persistable<UUID> {
+
+    @Transient
+    private boolean isNew = true;
 
     @Id
     private UUID driverId;
@@ -32,13 +40,34 @@ public class DriverLocation {
     @Column(name = "updated_at", nullable = false)
     private LocalDateTime updatedAt;
 
+    @Override
+    public UUID getId() {
+        return driverId;
+    }
+
+    @Override
+    public boolean isNew() {
+        return isNew;
+    }
+
+    @PostLoad
+    @PostPersist
+    void markNotNew() {
+        this.isNew = false;
+    }
+
     protected DriverLocation() {
         // Required by JPA
     }
 
-    public DriverLocation(Driver driver, BigDecimal latitude, BigDecimal longitude) {
+    public DriverLocation(
+            Driver driver,
+            BigDecimal latitude,
+            BigDecimal longitude) {
+
         this.driver = driver;
         this.driverId = driver.getId();
+
         updateLocation(latitude, longitude);
     }
 
@@ -62,15 +91,26 @@ public class DriverLocation {
         return updatedAt;
     }
 
-    public void updateLocation(BigDecimal latitude, BigDecimal longitude) {
-        if (latitude == null || latitude.compareTo(BigDecimal.valueOf(-90)) < 0
+    public void updateLocation(
+            BigDecimal latitude,
+            BigDecimal longitude) {
+
+        if (latitude == null
+                || latitude.compareTo(BigDecimal.valueOf(-90)) < 0
                 || latitude.compareTo(BigDecimal.valueOf(90)) > 0) {
-            throw new IllegalArgumentException("Latitude must be between -90 and 90");
+
+            throw new IllegalArgumentException(
+                    "Latitude must be between -90 and 90"
+            );
         }
 
-        if (longitude == null || longitude.compareTo(BigDecimal.valueOf(-180)) < 0
+        if (longitude == null
+                || longitude.compareTo(BigDecimal.valueOf(-180)) < 0
                 || longitude.compareTo(BigDecimal.valueOf(180)) > 0) {
-            throw new IllegalArgumentException("Longitude must be between -180 and 180");
+
+            throw new IllegalArgumentException(
+                    "Longitude must be between -180 and 180"
+            );
         }
 
         this.latitude = latitude;
