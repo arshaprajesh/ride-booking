@@ -5,23 +5,26 @@ import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
-import jakarta.persistence.MapsId;
 import jakarta.persistence.OneToOne;
 import jakarta.persistence.Table;
+import jakarta.persistence.PostLoad;
+import jakarta.persistence.PostPersist;
+import jakarta.persistence.Transient;
+import org.springframework.data.domain.Persistable;
 
 import java.time.LocalDateTime;
 import java.util.UUID;
 
 @Entity
 @Table(name = "driver_availability", schema = "driver_availability")
-public class DriverAvailability {
-
+public class DriverAvailability implements Persistable<UUID>{
+    @Transient
+    private boolean isNew = true;
     @Id
     private UUID driverId;
 
     @OneToOne
-    @MapsId
-    @JoinColumn(name = "driver_id")
+    @JoinColumn(name = "driver_id", insertable = false, updatable = false)
     private Driver driver;
 
     @Column(name = "is_online", nullable = false)
@@ -33,6 +36,21 @@ public class DriverAvailability {
     @Column(name = "updated_at", nullable = false)
     private LocalDateTime updatedAt;
 
+    @Override
+    public UUID getId() {
+        return driverId;
+    }
+
+    @Override
+    public boolean isNew() {
+        return isNew;
+    }
+
+    @PostLoad
+    @PostPersist
+    void markNotNew() {
+        this.isNew = false;
+    }
     protected DriverAvailability() {
         // Required by JPA
     }

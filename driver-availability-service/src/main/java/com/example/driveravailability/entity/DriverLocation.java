@@ -5,7 +5,6 @@ import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
-import jakarta.persistence.MapsId;
 import jakarta.persistence.OneToOne;
 import jakarta.persistence.Table;
 
@@ -21,8 +20,7 @@ public class DriverLocation {
     private UUID driverId;
 
     @OneToOne
-    @MapsId
-    @JoinColumn(name = "driver_id")
+    @JoinColumn(name = "driver_id", insertable = false, updatable = false)
     private Driver driver;
 
     @Column(name = "latitude", nullable = false, precision = 10, scale = 7)
