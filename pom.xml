@@ -25,6 +25,7 @@
     <modules>
         <module>ride-contracts</module>
         <module>ride-service</module>
+        <module>driver-availability-service</module>
     </modules>
 
     <!-- Common Properties -->
