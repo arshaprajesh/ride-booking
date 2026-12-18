@@ -11,6 +11,7 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
+import org.testcontainers.utility.DockerImageName;
 
 import java.util.UUID;
 
@@ -22,7 +23,11 @@ class DriverAvailabilityRepositoryIntegrationTest {
 
     @Container
     static final PostgreSQLContainer POSTGRES =
-            new PostgreSQLContainer("postgres:18-alpine");
+            new PostgreSQLContainer(
+                    DockerImageName.parse("ride-booking-postgres:18.7-postgis")
+                            .asCompatibleSubstituteFor("postgres")
+            )
+            .withInitScript("create-postgis-extension.sql");
 
     @DynamicPropertySource
     static void configureDatabase(DynamicPropertyRegistry registry) {

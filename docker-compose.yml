@@ -1,7 +1,7 @@
 services:
   # PostgreSQL
   postgres:
-    image: postgres:18
+    image: ride-booking-postgres:18.7-postgis
     container_name: ride-booking-postgres
     environment:
       POSTGRES_DB: ${POSTGRES_DB:?POSTGRES_DB is required in .env}
