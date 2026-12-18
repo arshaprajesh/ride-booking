@@ -1,3 +1,4 @@
+
 package com.example.driveravailability.repository;
 
 import com.example.driveravailability.dto.NearbyDriverResponse;
@@ -5,6 +6,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
 
@@ -21,7 +23,8 @@ public class NearbyDriverRepository {
             BigDecimal latitude,
             BigDecimal longitude,
             double radiusMeters,
-            int limit) {
+            int limit,
+            LocalDateTime cutoffTime) {
 
         String sql = """
                 SELECT
@@ -52,6 +55,7 @@ public class NearbyDriverRepository {
                       )::public.geography,
                       ?
                   )
+                  AND dl.updated_at >= ?
                 ORDER BY distance_meters ASC
                 LIMIT ?
                 """;
@@ -70,6 +74,7 @@ public class NearbyDriverRepository {
                 longitude.doubleValue(),
                 latitude.doubleValue(),
                 radiusMeters,
+                cutoffTime,
                 limit
         );
     }

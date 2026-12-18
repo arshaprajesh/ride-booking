@@ -33,3 +33,7 @@ management:
     health:
       probes:
         enabled: true
+driver:
+  location:
+    max-age-seconds: 60
+ 

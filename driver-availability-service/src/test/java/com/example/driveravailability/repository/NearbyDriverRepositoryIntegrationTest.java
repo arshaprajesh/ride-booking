@@ -1,3 +1,4 @@
+
 package com.example.driveravailability.repository;
 
 import com.example.driveravailability.dto.NearbyDriverResponse;
@@ -8,15 +9,17 @@ import com.example.driveravailability.entity.DriverLocation;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.transaction.annotation.Transactional;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 import org.testcontainers.utility.DockerImageName;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
 
@@ -33,7 +36,7 @@ class NearbyDriverRepositoryIntegrationTest {
                     DockerImageName.parse("ride-booking-postgres:18.7-postgis")
                             .asCompatibleSubstituteFor("postgres")
             )
-            .withInitScript("create-postgis-extension.sql");
+                    .withInitScript("create-postgis-extension.sql");
 
     @DynamicPropertySource
     static void configureDatabase(DynamicPropertyRegistry registry) {
@@ -64,6 +67,9 @@ class NearbyDriverRepositoryIntegrationTest {
 
     @Autowired
     private NearbyDriverRepository nearbyDriverRepository;
+
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
 
     @Test
     void shouldReturnOnlyNearbyAvailableDriversOrderedByDistance() {
@@ -131,7 +137,8 @@ class NearbyDriverRepositoryIntegrationTest {
                         searchLatitude,
                         searchLongitude,
                         2000,
-                        10
+                        10,
+                        LocalDateTime.now().minusSeconds(60)
                 );
 
         // Only the two eligible active drivers should be returned.
@@ -179,13 +186,79 @@ class NearbyDriverRepositoryIntegrationTest {
                         new BigDecimal("35.7796"),
                         new BigDecimal("-78.6382"),
                         1000,
-                        1
+                        1,
+                        LocalDateTime.now().minusSeconds(60)
                 );
 
         // Only the nearest driver should be returned.
         assertEquals(1, results.size());
         assertEquals(nearDriver.getId(), results.get(0).driverId());
         assertTrue(results.get(0).distanceMeters() <= 1000);
+    }
+
+    @Test
+    void shouldExcludeDriversWithStaleGpsLocations() {
+
+        BigDecimal searchLatitude = new BigDecimal("35.7796");
+        BigDecimal searchLongitude = new BigDecimal("-78.6382");
+
+        // Create a driver with a fresh GPS location.
+        Driver freshDriver = createDriver(
+                "Fresh GPS Driver",
+                "9195550321",
+                new BigDecimal("35.7800"),
+                new BigDecimal("-78.6382"),
+                true,
+                true
+        );
+
+        // Create another eligible driver.
+        Driver staleDriver = createDriver(
+                "Stale GPS Driver",
+                "9195550322",
+                new BigDecimal("35.7801"),
+                new BigDecimal("-78.6382"),
+                true,
+                true
+        );
+
+        // Make the second driver's GPS update five minutes old.
+        jdbcTemplate.update(
+                """
+                UPDATE driver_availability.driver_locations
+                SET updated_at = ?
+                WHERE driver_id = ?
+                """,
+                LocalDateTime.now().minusMinutes(5),
+                staleDriver.getId()
+        );
+
+        // Only locations updated within the last 60 seconds are acceptable.
+        LocalDateTime cutoffTime =
+                LocalDateTime.now().minusSeconds(60);
+
+        List<NearbyDriverResponse> results =
+                nearbyDriverRepository.findNearbyAvailableDrivers(
+                        searchLatitude,
+                        searchLongitude,
+                        2000,
+                        10,
+                        cutoffTime
+                );
+
+        // Fresh GPS driver must be returned.
+        assertTrue(
+                results.stream()
+                        .anyMatch(driver ->
+                                driver.driverId().equals(freshDriver.getId()))
+        );
+
+        // Stale GPS driver must not be returned.
+        assertFalse(
+                results.stream()
+                        .anyMatch(driver ->
+                                driver.driverId().equals(staleDriver.getId()))
+        );
     }
 
     private Driver createDriver(

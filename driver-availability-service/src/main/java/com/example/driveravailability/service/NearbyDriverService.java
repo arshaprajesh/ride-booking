@@ -2,6 +2,8 @@ package com.example.driveravailability.service;
 
 import com.example.driveravailability.dto.NearbyDriverResponse;
 import com.example.driveravailability.repository.NearbyDriverRepository;
+import org.springframework.beans.factory.annotation.Value;
+import java.time.LocalDateTime;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -13,6 +15,8 @@ import java.util.List;
 @Service
 public class NearbyDriverService {
 
+    @Value("${driver.location.max-age-seconds:60}")
+    private long maxLocationAgeSeconds;
     private static final BigDecimal MIN_LATITUDE = BigDecimal.valueOf(-90);
     private static final BigDecimal MAX_LATITUDE = BigDecimal.valueOf(90);
     private static final BigDecimal MIN_LONGITUDE = BigDecimal.valueOf(-180);
@@ -20,11 +24,11 @@ public class NearbyDriverService {
     private static final BigDecimal MAX_RADIUS_KM = BigDecimal.valueOf(50);
 
     private final NearbyDriverRepository nearbyDriverRepository;
-
+    
     public NearbyDriverService(NearbyDriverRepository nearbyDriverRepository) {
         this.nearbyDriverRepository = nearbyDriverRepository;
     }
-
+    
     @Transactional(readOnly = true)
     public List<NearbyDriverResponse> findNearbyDrivers(
             BigDecimal latitude,
@@ -66,11 +70,15 @@ public class NearbyDriverService {
                 .multiply(BigDecimal.valueOf(1000))
                 .doubleValue();
 
+        LocalDateTime cutoffTime =
+                LocalDateTime.now().minusSeconds(maxLocationAgeSeconds);
+
         return nearbyDriverRepository.findNearbyAvailableDrivers(
                 latitude,
                 longitude,
                 radiusMeters,
-                limit
+                limit,
+                cutoffTime
         );
     }
 }
